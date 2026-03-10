@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Venio Systems Ingestion Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        padding: 20px;
+    }
+    .container {
+        max-width: 700px;
+        margin: auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #ccc;
+    }
+    h2 {
+        text-align: center;
+        color: #003366;
+    }
+    .section {
+        margin: 20px 0;
+    }
+    label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+    }
+    input[type=number], input[readonly] {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+        background-color: #eee;
+    }
+    input[type=range] {
+        width: 100%;
+    }
+    .output {
+        background: #D9EAD3;
+        padding: 10px;
+        border-radius: 5px;
+        margin-top: 10px;
+    }
+    .highlight-red {
+        background-color: #FFC7CE;
+        padding: 10px;
+        border-radius: 5px;
+    }
+    .highlight-green {
+        background-color: #C6EFCE;
+        padding: 10px;
+        border-radius: 5px;
+    }
+    canvas {
+        margin-top: 20px;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Venio Systems Ingestion Calculator</h2>
+
+    <div class="section">
+        <label for="dataSize">Data Size (GB):</label>
+        <input type="number" id="dataSize" value="1000" min="1" step="1">
+
+        <label for="cores">Number of Cores / Licenses: <span id="coreCount">8</span></label>
+        <input type="range" id="cores" min="1" max="100" value="8" oninput="updateCoreDisplay(this.value)">
+
+        <label for="throughput">Throughput per Core (GB/hour):</label>
+        <input type="number" id="throughput" value="0.8" readonly>
+    </div>
+
+    <div class="section output">
+        <p>Total Throughput (GB/hour): <span id="totalThroughput">0</span></p>
+        <p>Estimated Time (Hours): <span id="timeHours">0</span></p>
+        <p>Estimated Time (Days): <span id="timeDays">0</span></p>
+    </div>
+
+    <canvas id="ingestionChart" height="300"></canvas>
+</div>
+
+<script>
+const THROUGHPUT_PER_CORE = 0.8; // Fixed throughput per core
+
+function updateCoreDisplay(value) {
+    document.getElementById('coreCount').innerText = value;
+    calculateMetrics();
+}
+
+function calculateMetrics() {
+    const dataSize = parseFloat(document.getElementById('dataSize').value);
+    const cores = parseFloat(document.getElementById('cores').value);
+
+    const totalThroughput = cores * THROUGHPUT_PER_CORE;
+    const timeHours = dataSize / totalThroughput;
+    const timeDays = timeHours / 24;
+
+    document.getElementById('totalThroughput').innerText = totalThroughput.toFixed(2);
+    document.getElementById('timeHours').innerText = timeHours.toFixed(2);
+
+    const timeDaysElement = document.getElementById('timeDays');
+    timeDaysElement.innerText = timeDays.toFixed(2);
+
+    // Conditional highlighting
+    if(timeDays > 7){
+        timeDaysElement.parentElement.className = 'highlight-red';
+    } else {
+        timeDaysElement.parentElement.className = 'highlight-green';
+    }
+
+    updateChart(dataSize, timeDays);
+}
+
+// Chart.js setup
+let ctx = document.getElementById('ingestionChart').getContext('2d');
+let ingestionChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [], // Data Sizes
+        datasets: [{
+            label: 'Estimated Days',
+            data: [],
+            borderColor: '#003366',
+            backgroundColor: 'rgba(0,51,102,0.2)',
+            tension: 0.3
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            x: { title: { display: true, text: 'Data Size (GB)' } },
+            y: { title: { display: true, text: 'Estimated Days' }, beginAtZero: true }
+        }
+    }
+});
+
+// Update chart dynamically
+function updateChart(dataSize, timeDays) {
+    // Keep only last 20 entries
+    if (ingestionChart.data.labels.length >= 20) {
+        ingestionChart.data.labels.shift();
+        ingestionChart.data.datasets[0].data.shift();
+    }
+    ingestionChart.data.labels.push(dataSize);
+    ingestionChart.data.datasets[0].data.push(timeDays);
+    ingestionChart.update();
+}
+
+// Trigger calculation on input changes
+document.getElementById('dataSize').addEventListener('input', calculateMetrics);
+document.getElementById('cores').addEventListener('input', calculateMetrics);
+
+// Initial calculation
+calculateMetrics();
+</script>
+
+</body>
+</html>
